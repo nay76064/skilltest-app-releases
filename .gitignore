@@ -1,0 +1,40 @@
+# --- Secrets & signing: never commit ---------------------------------------
+# Keystores and their property files. The keystore itself lives outside every
+# repository (see the skill's keystore phase); these rules are the safety net.
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+local.properties
+.env
+.env.*
+!.env.example
+.envrc
+
+# --- Release artifacts -----------------------------------------------------
+# APKs and AABs are attached to GitHub Releases, never committed.
+*.apk
+*.aab
+
+# --- Build outputs & dependencies -----------------------------------------
+build/
+dist/
+.gradle/
+node_modules/
+
+# Deliberately NOT ignored — and why:
+#
+#   gradle.properties
+#     New Android, Expo and React Native projects must commit this file (JVM
+#     args). Ignoring it breaks CI. Keep secrets out of it; the pre-commit hook
+#     and gitleaks are the net. Check for an existing tracked copy with:
+#       git ls-files '*gradle.properties'
+#
+#   google-services.json
+#     Commit the real file when the project uses Firebase, or ignore it and
+#     provide a CI placeholder for debug builds (reference.md § Firebase).
+#
+#   *.key
+#     Too broad: it also matches legitimate files such as TLS public keys that
+#     ship with the app. Ignore specific private-key names instead.

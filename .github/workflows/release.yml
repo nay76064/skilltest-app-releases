@@ -1,0 +1,122 @@
+name: Create draft release from CHANGELOG
+
+# Tag-triggered: pushing a `vX.Y.Z` tag creates (or updates) a DRAFT GitHub
+# Release whose notes come from the matching `## [X.Y.Z]` section of
+# CHANGELOG.md. The signed APK is attached afterwards from the maintainer's
+# machine, and the draft is published only then — so /releases/latest never
+# points at a release without its asset.
+#
+# Drafts are not reliably reachable by tag, so every lookup lists releases and
+# acts on the numeric release id (scripts/release_lookup.sh). Re-running this
+# job is idempotent: it updates the existing release instead of creating a
+# second draft.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          NOTES="${RUNNER_TEMP}/release-notes.md"
+
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::Tag '${TAG}' is not a valid release tag. Use vX.Y.Z (or vX.Y.Z-rc.1)."
+            exit 1
+          fi
+
+          set +e
+          awk -f scripts/changelog-section.awk -v ver="$VERSION" CHANGELOG.md > "$NOTES"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 2 ]; then
+            echo "::error::CHANGELOG.md has no '## [${VERSION}]' heading at column 1; no release was created. Fix: add the section on main, then repair the tag (reference.md § Failed tag)."
+            exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo "::error::CHANGELOG extraction failed (exit ${rc})."
+            exit 1
+          fi
+          if [ -z "$(tr -d '[:space:]' < "$NOTES")" ]; then
+            echo "::error::The '## [${VERSION}]' section in CHANGELOG.md is empty; no release was created. Fill it in on main, then repair the tag."
+            exit 1
+          fi
+
+          echo "path=${NOTES}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          APP_NAME: "SkillTest"
+          NOTES_PATH: ${{ steps.notes.outputs.path }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          TITLE="${APP_NAME} ${VERSION}"
+          PRE=false
+          case "$VERSION" in *-*) PRE=true ;; esac
+
+          set +e
+          row="$(bash scripts/release_lookup.sh "$GITHUB_REPOSITORY" "$TAG")"
+          lookup_rc=$?
+          set -e
+          if [ "$lookup_rc" -eq 2 ]; then
+            echo "::error::Several releases share tag ${TAG}; delete the extra drafts by id, then re-run."
+            exit 1
+          fi
+          if [ "$lookup_rc" -ne 0 ] && [ "$lookup_rc" -ne 3 ]; then
+            echo "::error::Release lookup failed (exit ${lookup_rc})."
+            exit 1
+          fi
+
+          if [ "$lookup_rc" -eq 0 ]; then
+            release_id="${row%%$'\t'*}"
+            state="${row##*$'\t'}"
+            jq -n --arg name "$TITLE" --rawfile body "$NOTES_PATH" \
+              --argjson pre "$PRE" '{name: $name, body: $body, prerelease: $pre}' \
+              > "${RUNNER_TEMP}/release.json"
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" \
+              --input "${RUNNER_TEMP}/release.json" > /dev/null
+            echo "Updated ${state} release ${release_id} (draft state untouched)."
+          else
+            jq -n --arg tag "$TAG" --arg name "$TITLE" --rawfile body "$NOTES_PATH" \
+              --argjson pre "$PRE" \
+              '{tag_name: $tag, name: $name, body: $body, draft: true, prerelease: $pre}' \
+              > "${RUNNER_TEMP}/release.json"
+            release_id="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" \
+              --input "${RUNNER_TEMP}/release.json" --jq '.id')"
+            echo "Created draft release ${release_id} for ${TAG}."
+          fi
+
+          {
+            echo "### Draft release ready"
+            echo
+            echo "- release id: \`${release_id}\`"
+            echo "- attach the APK and its \`.sha256\`, verify both assets, then publish:"
+            echo '  `RELEASES_DIR=... scripts/release.sh --tag '"${TAG}"' --resume`'
+            echo "- nothing is visible in /releases/latest until the draft is published."
+          } >> "$GITHUB_STEP_SUMMARY"
