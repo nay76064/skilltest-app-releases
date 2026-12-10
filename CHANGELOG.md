@@ -14,6 +14,18 @@ Rules the release workflow enforces:
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-10
+
+### Changed
+
+- Test tag recovery after an interrupted release.
+
+## [0.9.0] - 2026-12-10
+
+### Changed
+
+- Test resuming an interrupted release.
+
 ## [0.2.0] - 2026-12-10
 
 ### Changed
