@@ -14,6 +14,12 @@ Rules the release workflow enforces:
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+### Changed
+
+- Second test release for in-place update test.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added
