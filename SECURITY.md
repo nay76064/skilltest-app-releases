@@ -13,7 +13,7 @@ repository's [Releases page](https://github.com/nay76064/skilltest-app-releases/
 Every release APK is signed with the same certificate; verify it against this
 SHA-256 digest:
 
-`a2a6550506f95d141993c0b54665cd4442d51002047524aa27bf986b41785c32`
+`ec1147ff85e0cd5c56658216cf21f7ee8906e096ad7d51cb72d4c9c36d6de1f5`
 
 ```bash
 apksigner verify --print-certs __APK_BASENAME__-<version>.apk

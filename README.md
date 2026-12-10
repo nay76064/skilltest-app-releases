@@ -12,7 +12,7 @@ in-place updates. It has no accounts, analytics, ads or network backend.
 
 ## Install
 
-1. Download `__APK_BASENAME__-<version>.apk` from the
+1. Download `app-release.apk` from the
    [Releases page](https://github.com/nay76064/skilltest-app-releases/releases).
 2. Open the file on your Android device and allow installation from that source
    when prompted (sideload).
@@ -25,17 +25,17 @@ no uninstall, no data loss.
 
 - **Signing certificate** — every release APK must present this SHA-256 digest:
 
-  `a2a6550506f95d141993c0b54665cd4442d51002047524aa27bf986b41785c32`
+  `ec1147ff85e0cd5c56658216cf21f7ee8906e096ad7d51cb72d4c9c36d6de1f5`
 
   ```bash
-  apksigner verify --print-certs __APK_BASENAME__-<version>.apk
+  apksigner verify --print-certs app-release.apk
   ```
 
 - **File checksum** — each release ships a `.sha256` asset next to the APK,
   and the release notes repeat the digest:
 
   ```bash
-  sha256sum -c __APK_BASENAME__-<version>.apk.sha256
+  sha256sum -c app-release.apk.sha256
   ```
 
 ## App info
